@@ -9,10 +9,10 @@ export function GlobalChrome() {
   const [scrollPct, setScrollPct] = useState(0);
   const [showTopBtn, setShowTopBtn] = useState(false);
 
-  // Animation 1: Crest Preloader on every site open / reload (8 seconds)
+  // Animation 1: Crest Preloader on every site open / reload (5 seconds)
   useEffect(() => {
-    const t1 = setTimeout(() => setFadePreloader(true), 7600);
-    const t2 = setTimeout(() => setShowPreloader(false), 8000);
+    const t1 = setTimeout(() => setFadePreloader(true), 4600);
+    const t2 = setTimeout(() => setShowPreloader(false), 5000);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
@@ -66,7 +66,7 @@ export function GlobalChrome() {
                 className="h-full bg-gradient-to-r from-brand-orange to-brand-amber rounded-full transition-all ease-linear"
                 style={{
                   width: fadePreloader ? "100%" : "0%",
-                  animation: "preloaderProgress 7.6s linear forwards",
+                  animation: "preloaderProgress 4.6s linear forwards",
                 }}
               />
             </div>
