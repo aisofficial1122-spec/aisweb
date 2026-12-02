@@ -4,29 +4,19 @@ import React, { useEffect, useState } from "react";
 import { ArrowUp } from "lucide-react";
 
 export function GlobalChrome() {
-  const [showPreloader, setShowPreloader] = useState(false);
+  const [showPreloader, setShowPreloader] = useState(true);
   const [fadePreloader, setFadePreloader] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
   const [showTopBtn, setShowTopBtn] = useState(false);
 
-  // Animation 1: Crest Preloader on first visit in session (8 seconds)
+  // Animation 1: Crest Preloader on every site open / reload (8 seconds)
   useEffect(() => {
-    try {
-      if (!sessionStorage.getItem("ais_intro_seen")) {
-        setShowPreloader(true);
-        const t1 = setTimeout(() => setFadePreloader(true), 7600);
-        const t2 = setTimeout(() => {
-          setShowPreloader(false);
-          sessionStorage.setItem("ais_intro_seen", "1");
-        }, 8000);
-        return () => {
-          clearTimeout(t1);
-          clearTimeout(t2);
-        };
-      }
-    } catch {
-      // ignore storage errors
-    }
+    const t1 = setTimeout(() => setFadePreloader(true), 7600);
+    const t2 = setTimeout(() => setShowPreloader(false), 8000);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
   }, []);
 
   // Animation 14: Scroll-to-Top Progress Ring
