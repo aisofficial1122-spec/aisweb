@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowUp, Phone, GraduationCap, BookOpen, LogIn } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 
-export function GlobalChrome({ phonePrimary }: { phonePrimary: string }) {
+export function GlobalChrome() {
   const [showPreloader, setShowPreloader] = useState(false);
   const [fadePreloader, setFadePreloader] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
@@ -79,7 +78,7 @@ export function GlobalChrome({ phonePrimary }: { phonePrimary: string }) {
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Scroll to top"
-          className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-30 w-12 h-12 rounded-full bg-white shadow-glass flex items-center justify-center group hover:scale-105 transition-transform"
+          className="fixed bottom-5 sm:bottom-6 right-4 sm:right-6 z-30 w-12 h-12 rounded-full bg-white shadow-glass flex items-center justify-center group hover:scale-105 transition-transform"
         >
           <svg className="w-12 h-12 -rotate-90" viewBox="0 0 48 48">
             <circle
@@ -105,40 +104,6 @@ export function GlobalChrome({ phonePrimary }: { phonePrimary: string }) {
           <ArrowUp className="w-4 h-4 text-brand-navy absolute group-hover:-translate-y-0.5 transition-transform" />
         </button>
       )}
-
-      {/* Mobile Sticky Quick-Action Dock */}
-      <div className="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-8px_24px_rgba(9,36,90,0.08)]">
-        <div className="grid grid-cols-4 h-16 text-[11px] font-semibold">
-          <a
-            href={`tel:${phonePrimary.replace(/\s+/g, "")}`}
-            className="flex flex-col items-center justify-center gap-1 text-brand-navy active:bg-slate-100"
-          >
-            <Phone className="w-4 h-4 text-brand-blue" />
-            <span>Call</span>
-          </a>
-          <Link
-            href="/academics"
-            className="flex flex-col items-center justify-center gap-1 text-brand-navy active:bg-slate-100"
-          >
-            <BookOpen className="w-4 h-4 text-brand-crimson" />
-            <span>Academics</span>
-          </Link>
-          <Link
-            href="/admissions#enquiry-form"
-            className="flex flex-col items-center justify-center gap-1 bg-gradient-to-r from-brand-orange to-brand-amber text-white font-bold"
-          >
-            <GraduationCap className="w-4 h-4" />
-            <span>Enquire</span>
-          </Link>
-          <Link
-            href="/admin"
-            className="flex flex-col items-center justify-center gap-1 text-brand-navy active:bg-slate-100"
-          >
-            <LogIn className="w-4 h-4 text-brand-orchid" />
-            <span>Login</span>
-          </Link>
-        </div>
-      </div>
     </>
   );
 }

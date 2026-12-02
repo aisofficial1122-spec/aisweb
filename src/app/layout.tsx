@@ -23,7 +23,7 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body className="font-sans antialiased text-slate-900 bg-white min-h-screen flex flex-col">
-        <GlobalChrome phonePrimary={settings.phonePrimary} />
+        <GlobalChrome />
         <Navbar settings={settings} />
         <main className="flex-1">{children}</main>
         <Footer settings={settings} />

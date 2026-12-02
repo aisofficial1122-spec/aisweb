@@ -29,7 +29,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
   ].filter((i) => i.enabled);
 
   return (
-    <footer className="relative bg-brand-navy text-slate-200 pb-20 lg:pb-0">
+    <footer className="relative bg-brand-navy text-slate-200">
       {/* Decorative Wave Divider */}
       <div className="overflow-hidden leading-none -mt-1">
         <svg
