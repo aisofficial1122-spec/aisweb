@@ -3,9 +3,9 @@ export const LAUNCH_PAGES = {
   about: true,
   academics: true,
   admissions: true,
-  facilities: false,
-  notices: false,
-  gallery: false,
-  contact: false,
+  facilities: true,
+  notices: true,
+  gallery: true,
+  contact: true,
   admin: true,
 } as const;
