@@ -27,14 +27,6 @@ const ALL_UTILITY_LINKS = [
   { href: "/contact", label: "Contact", icon: MapPin, enabled: LAUNCH_PAGES.contact },
 ];
 
-const ALL_MAIN_LINKS = [
-  { href: "/", label: "Home", enabled: LAUNCH_PAGES.home },
-  { href: "/about", label: "About Us", enabled: LAUNCH_PAGES.about },
-  { href: "/academics", label: "Academics", enabled: LAUNCH_PAGES.academics },
-  { href: "/admissions", label: "Admissions", enabled: LAUNCH_PAGES.admissions },
-  { href: "/facilities", label: "Campus Life", enabled: LAUNCH_PAGES.facilities },
-];
-
 const ALL_DRAWER_LINKS = [
   { href: "/", label: "Home", enabled: LAUNCH_PAGES.home },
   { href: "/about", label: "About Us", enabled: LAUNCH_PAGES.about },
@@ -52,7 +44,6 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const utilityLinks = ALL_UTILITY_LINKS.filter((l) => l.enabled);
-  const mainLinks = ALL_MAIN_LINKS.filter((l) => l.enabled);
   const drawerLinks = ALL_DRAWER_LINKS.filter((l) => l.enabled);
 
   useEffect(() => {
@@ -143,26 +134,8 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
             </div>
           </Link>
 
-          {/* Desktop Clean Links + Amber Menu/Inquire Pill */}
-          <div className="flex items-center gap-2 sm:gap-6 shrink-0">
-            <nav className="hidden lg:flex items-center gap-6">
-              {mainLinks.map((link) => {
-                const active = pathname === link.href;
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    className={`text-sm font-medium transition-colors ${
-                      active
-                        ? "text-brand-amber"
-                        : "text-slate-100 hover:text-brand-amber"
-                    }`}
-                  >
-                    {link.label}
-                  </Link>
-                );
-              })}
-            </nav>
+          {/* Desktop & Mobile Inquire + Menu Pill (Single clean menu) */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
 
             <Link
               href="/admissions#enquiry-form"
