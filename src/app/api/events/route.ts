@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { createEvent, getEvents } from "@/lib/db";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   const events = await getEvents();
@@ -35,8 +38,11 @@ export async function POST(req: NextRequest) {
       description: description || title,
       tag,
     });
+    revalidatePath("/");
+    revalidatePath("/notices");
     return NextResponse.json({ event }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Could not create event";
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

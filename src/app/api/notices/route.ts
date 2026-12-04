@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { createNotice, getNotices } from "@/lib/db";
 import type { NoticeCategory } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
 
 const VALID_CATEGORIES: NoticeCategory[] = [
   "Urgent",
@@ -51,6 +54,8 @@ export async function POST(req: NextRequest) {
       pinned,
       attachmentUrl,
     });
+    revalidatePath("/");
+    revalidatePath("/notices");
     return NextResponse.json({ notice }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });

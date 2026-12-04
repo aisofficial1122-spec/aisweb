@@ -109,6 +109,11 @@ export function AdminDashboardClient({
   const [newAdminUser, setNewAdminUser] = useState("admin");
   const [newAdminPass, setNewAdminPass] = useState("");
   const [savingCreds, setSavingCreds] = useState(false);
+  const [dbHealth, setDbHealth] = useState<{
+    mode: string;
+    supabaseReachable: boolean;
+    supabaseError: string | null;
+  } | null>(null);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -118,18 +123,20 @@ export function AdminDashboardClient({
   async function loadAllData() {
     setLoadingData(true);
     try {
-      const [nRes, eRes, gRes, evRes, sRes] = await Promise.all([
-        fetch("/api/notices"),
-        fetch("/api/enquiries"),
-        fetch("/api/gallery"),
-        fetch("/api/events"),
-        fetch("/api/settings"),
+      const [nRes, eRes, gRes, evRes, sRes, hRes] = await Promise.all([
+        fetch("/api/notices", { cache: "no-store" }),
+        fetch("/api/enquiries", { cache: "no-store" }),
+        fetch("/api/gallery", { cache: "no-store" }),
+        fetch("/api/events", { cache: "no-store" }),
+        fetch("/api/settings", { cache: "no-store" }),
+        fetch("/api/health", { cache: "no-store" }),
       ]);
       if (nRes.ok) setNotices((await nRes.json()).notices ?? []);
       if (eRes.ok) setEnquiries((await eRes.json()).enquiries ?? []);
       if (gRes.ok) setGallery((await gRes.json()).gallery ?? []);
       if (evRes.ok) setEvents((await evRes.json()).events ?? []);
       if (sRes.ok) setSettings((await sRes.json()).settings ?? null);
+      if (hRes.ok) setDbHealth(await hRes.json());
     } finally {
       setLoadingData(false);
     }
@@ -371,13 +378,16 @@ export function AdminDashboardClient({
         description: eDesc,
       }),
     });
-    if (res.ok) {
-      setETitle("");
-      setEDate("");
-      setEDesc("");
-      showToast("Event added!");
-      await loadAllData();
-    }
+      if (res.ok) {
+        setETitle("");
+        setEDate("");
+        setEDesc("");
+        showToast("Event added!");
+        await loadAllData();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        showToast(d.error || "Could not add event.");
+      }
   }
 
   async function handleDeleteEvent(id: string) {
@@ -385,6 +395,9 @@ export function AdminDashboardClient({
     if (res.ok) {
       setEvents((prev) => prev.filter((ev) => ev.id !== id));
       showToast("Event deleted.");
+    } else {
+      const d = await res.json().catch(() => ({}));
+      showToast(d.error || "Could not delete event.");
     }
   }
 
@@ -520,6 +533,22 @@ export function AdminDashboardClient({
                 Manage Notices, Admission Enquiries, Events, Gallery &amp; Live
                 Ticker
               </p>
+              {dbHealth && (
+                <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white/10">
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      dbHealth.supabaseReachable
+                        ? "bg-emerald-400"
+                        : "bg-amber-400"
+                    }`}
+                  />
+                  {dbHealth.supabaseReachable
+                    ? "Cloud DB: Supabase Connected"
+                    : dbHealth.supabaseError
+                      ? `Supabase Error: ${dbHealth.supabaseError.slice(0, 60)}`
+                      : `Storage Mode: ${dbHealth.mode} (Add Supabase keys on Vercel)`}
+                </div>
+              )}
             </div>
           </div>
           <button

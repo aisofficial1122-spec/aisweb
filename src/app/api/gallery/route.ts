@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { createGalleryItem, getGallery } from "@/lib/db";
 import type { GalleryCategory } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
 
 const VALID_GALLERY: GalleryCategory[] = [
   "Campus",

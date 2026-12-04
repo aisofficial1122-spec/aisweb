@@ -36,41 +36,7 @@ const DEFAULT_DB: SchoolDatabase = {
     officeHours: "Monday – Saturday: 8:00 AM to 2:30 PM",
   },
   notices: [],
-  events: [
-    {
-      id: "evt-1",
-      title: "Navonmesh Science & Innovation Expo",
-      date: "2026-12-14",
-      time: "9:30 AM – 1:30 PM",
-      venue: "School Main Auditorium & Science Block",
-      description:
-        "Live student science experiments, math puzzles, robotics demos, and parent showcase.",
-      tag: "Academic Expo",
-      createdAt: "2026-11-20T09:00:00.000Z",
-    },
-    {
-      id: "evt-2",
-      title: "Inter-House Annual Sports Meet",
-      date: "2026-12-21",
-      time: "8:30 AM – 2:00 PM",
-      venue: "Ambition Sports Ground",
-      description:
-        "Track & field races, basketball finals, march past, and medal ceremony.",
-      tag: "Sports",
-      createdAt: "2026-11-21T09:00:00.000Z",
-    },
-    {
-      id: "evt-3",
-      title: "Foundational Stage Orientation & Campus Tour",
-      date: "2026-12-28",
-      time: "10:00 AM – 12:30 PM",
-      venue: "Pre-Primary Activity Wing",
-      description:
-        "Open house for prospective parents of Nursery, LKG, UKG & Primary classes.",
-      tag: "Admissions",
-      createdAt: "2026-11-22T09:00:00.000Z",
-    },
-  ],
+  events: [],
   gallery: [
     {
       id: "gal-1",
