@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
 import { isAdminAuthenticated } from "@/lib/auth";
+import { getSupabaseConfig, supabaseStorageUpload } from "@/lib/supabaseRest";
 
 export async function POST(req: NextRequest) {
   if (!(await isAdminAuthenticated())) {
@@ -39,10 +40,21 @@ export async function POST(req: NextRequest) {
 
     const ext = path.extname(file.name) || ".bin";
     const safeName = `${Date.now()}-${crypto.randomUUID().slice(0, 6)}${ext.replace(/[^a-zA-Z0-9.]/g, "")}`;
+    const buffer = Buffer.from(await file.arrayBuffer());
+
+    if (getSupabaseConfig().enabled) {
+      const publicUrl = await supabaseStorageUpload(
+        "school-media",
+        safeName,
+        buffer,
+        file.type
+      );
+      return NextResponse.json({ url: publicUrl }, { status: 201 });
+    }
+
     const uploadsDir = path.join(process.cwd(), "public", "uploads");
     await fs.mkdir(uploadsDir, { recursive: true });
-    const bytes = await file.arrayBuffer();
-    await fs.writeFile(path.join(uploadsDir, safeName), Buffer.from(bytes));
+    await fs.writeFile(path.join(uploadsDir, safeName), buffer);
 
     return NextResponse.json({ url: `/uploads/${safeName}` }, { status: 201 });
   } catch {

@@ -105,6 +105,11 @@ export function AdminDashboardClient({
   const [eTag, setETag] = useState("Event");
   const [eDesc, setEDesc] = useState("");
 
+  // Admin Credentials Update State
+  const [newAdminUser, setNewAdminUser] = useState("admin");
+  const [newAdminPass, setNewAdminPass] = useState("");
+  const [savingCreds, setSavingCreds] = useState(false);
+
   function showToast(msg: string) {
     setToast(msg);
     setTimeout(() => setToast(null), 3200);
@@ -394,6 +399,30 @@ export function AdminDashboardClient({
     });
     if (res.ok) {
       showToast("Website settings saved & live!");
+    }
+  }
+
+  async function handleUpdateCredentials(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingCreds(true);
+    try {
+      const res = await fetch("/api/auth/credentials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          newUsername: newAdminUser,
+          newPassword: newAdminPass,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setNewAdminPass("");
+        showToast("Admin username & password saved in Supabase!");
+      } else {
+        showToast(data.error || "Could not update credentials.");
+      }
+    } finally {
+      setSavingCreds(false);
     }
   }
 
@@ -1057,9 +1086,10 @@ export function AdminDashboardClient({
 
         {/* TAB 5: SETTINGS & LIVE TICKER */}
         {!loadingData && tab === "settings" && settings && (
+          <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={handleSaveSettings}
-            className="mt-4 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 max-w-3xl space-y-4 shadow-sm"
+            className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-4 shadow-sm"
           >
             <h2 className="font-display font-bold text-xl text-brand-navy">
               Live Ticker, Admission Banner &amp; School Info
@@ -1161,6 +1191,56 @@ export function AdminDashboardClient({
               Save All Settings
             </button>
           </form>
+
+          <form
+            onSubmit={handleUpdateCredentials}
+            className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-4 shadow-sm"
+          >
+            <div className="flex items-center gap-2 text-brand-navy">
+              <Lock className="w-5 h-5 text-brand-orange" />
+              <h2 className="font-display font-bold text-xl">
+                Admin Login Credentials
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500">
+              Update your Admin username and password stored securely in
+              Supabase (<code>admin_users</code> table).
+            </p>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Admin Username *
+              </label>
+              <input
+                type="text"
+                required
+                value={newAdminUser}
+                onChange={(e) => setNewAdminUser(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                New Password (min 6 chars) *
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={newAdminPass}
+                onChange={(e) => setNewAdminPass(e.target.value)}
+                placeholder="Enter new strong password"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={savingCreds}
+              className="w-full btn-shimmer bg-brand-orange text-white font-bold px-6 py-3 rounded-xl text-sm disabled:opacity-70"
+            >
+              {savingCreds ? "Saving..." : "Update Admin Login"}
+            </button>
+          </form>
+          </div>
         )}
       </div>
     </div>

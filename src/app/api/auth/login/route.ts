@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     const username = String(body.username ?? "");
     const password = String(body.password ?? "");
 
-    if (!validateAdminCredentials(username, password)) {
+    if (!(await validateAdminCredentials(username, password))) {
       return NextResponse.json(
         { error: "Invalid admin username or password." },
         { status: 401 }

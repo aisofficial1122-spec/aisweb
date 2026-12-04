@@ -4,11 +4,15 @@ import crypto from "crypto";
 import type {
   SchoolDatabase,
   Notice,
+  NoticeCategory,
   Enquiry,
+  EnquiryStatus,
   GalleryItem,
+  GalleryCategory,
   SchoolEvent,
   SiteSettings,
 } from "./types";
+import { getSupabaseConfig, supabaseRest } from "./supabaseRest";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "school-db.json");
@@ -104,24 +108,152 @@ const DEFAULT_DB: SchoolDatabase = {
       imageUrl: "/images/sports-arena.jpg",
       createdAt: "2026-11-18T08:00:00.000Z",
     },
-  ],
-  enquiries: [
     {
-      id: "enq-sample-1",
-      type: "admission",
-      studentName: "Aarav Sharma",
-      parentName: "Rajesh Sharma",
-      phone: "9837123456",
-      email: "rajesh.sharma@example.com",
-      gradeApplying: "Class VI",
-      message: "Looking for admission in Class 6 for the upcoming session and transport availability from Mawana road.",
-      status: "New",
-      createdAt: "2026-12-01T10:15:00.000Z",
+      id: "gal-5",
+      title: "Central Reading Library",
+      caption:
+        "Bright collaborative library space inspiring reading and academic research.",
+      category: "Campus",
+      imageUrl: "/images/students-library.jpg",
+      createdAt: "2026-11-19T08:00:00.000Z",
     },
   ],
+  enquiries: [],
 };
 
-// Simple in-process write mutex + Vercel read-only fallback
+// ---------------- SUPABASE ROW MAPPERS ----------------
+interface DbNoticeRow {
+  id: string;
+  title: string;
+  description: string;
+  category: NoticeCategory;
+  date: string;
+  pinned: boolean;
+  attachment_url?: string | null;
+  created_at: string;
+}
+
+interface DbEnquiryRow {
+  id: string;
+  type: "admission" | "contact";
+  student_name: string;
+  parent_name: string;
+  phone: string;
+  email?: string | null;
+  grade_applying?: string | null;
+  message: string;
+  status: EnquiryStatus;
+  created_at: string;
+}
+
+interface DbGalleryRow {
+  id: string;
+  title: string;
+  caption: string;
+  category: GalleryCategory;
+  image_url: string;
+  created_at: string;
+}
+
+interface DbEventRow {
+  id: string;
+  title: string;
+  date: string;
+  time: string;
+  venue: string;
+  description: string;
+  tag: string;
+  created_at: string;
+}
+
+interface DbSettingsRow {
+  id: string;
+  school_name: string;
+  motto: string;
+  admission_banner_open: boolean;
+  admission_session_label: string;
+  ticker_text: string;
+  phone_primary: string;
+  phone_secondary: string;
+  email: string;
+  address: string;
+  principal_name: string;
+  principal_qualification: string;
+  principal_message: string;
+  office_hours: string;
+}
+
+function mapNotice(r: DbNoticeRow): Notice {
+  return {
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    category: r.category,
+    date: r.date,
+    pinned: Boolean(r.pinned),
+    attachmentUrl: r.attachment_url ?? undefined,
+    createdAt: r.created_at,
+  };
+}
+
+function mapEnquiry(r: DbEnquiryRow): Enquiry {
+  return {
+    id: r.id,
+    type: r.type,
+    studentName: r.student_name,
+    parentName: r.parent_name,
+    phone: r.phone,
+    email: r.email ?? undefined,
+    gradeApplying: r.grade_applying ?? undefined,
+    message: r.message,
+    status: r.status,
+    createdAt: r.created_at,
+  };
+}
+
+function mapGallery(r: DbGalleryRow): GalleryItem {
+  return {
+    id: r.id,
+    title: r.title,
+    caption: r.caption,
+    category: r.category,
+    imageUrl: r.image_url,
+    createdAt: r.created_at,
+  };
+}
+
+function mapEvent(r: DbEventRow): SchoolEvent {
+  return {
+    id: r.id,
+    title: r.title,
+    date: r.date,
+    time: r.time,
+    venue: r.venue,
+    description: r.description,
+    tag: r.tag,
+    createdAt: r.created_at,
+  };
+}
+
+function mapSettings(r: DbSettingsRow): SiteSettings {
+  return {
+    schoolName: r.school_name,
+    motto: r.motto,
+    admissionBannerOpen: r.admission_banner_open,
+    admissionSessionLabel: r.admission_session_label,
+    tickerText: r.ticker_text,
+    phonePrimary: r.phone_primary,
+    phoneSecondary: r.phone_secondary,
+    email: r.email,
+    address: r.address,
+    principalName: r.principal_name,
+    principalQualification: r.principal_qualification,
+    principalMessage: r.principal_message,
+    officeHours: r.office_hours,
+  };
+}
+
+// ---------------- LOCAL JSON FALLBACK ----------------
 let writeQueue: Promise<void> = Promise.resolve();
 let memoryDb: SchoolDatabase | null = null;
 
@@ -134,7 +266,6 @@ async function ensureDbExists(): Promise<void> {
       await fs.writeFile(DB_PATH, JSON.stringify(DEFAULT_DB, null, 2), "utf8");
     }
   } catch {
-    // On read-only serverless filesystems (e.g. Vercel), fall back to memoryDb
     if (!memoryDb) {
       memoryDb = structuredClone(DEFAULT_DB);
     }
@@ -142,6 +273,17 @@ async function ensureDbExists(): Promise<void> {
 }
 
 export async function readDatabase(): Promise<SchoolDatabase> {
+  if (getSupabaseConfig().enabled) {
+    const [notices, enquiries, gallery, events, settings] = await Promise.all([
+      getNotices(),
+      getEnquiries().catch(() => []),
+      getGallery(),
+      getEvents(),
+      getSettings(),
+    ]);
+    return { notices, enquiries, gallery, events, settings };
+  }
+
   if (memoryDb) return memoryDb;
   await ensureDbExists();
   if (memoryDb) return memoryDb;
@@ -168,7 +310,7 @@ async function writeDatabase(db: SchoolDatabase): Promise<void> {
     await fs.writeFile(tmpPath, JSON.stringify(db, null, 2), "utf8");
     await fs.rename(tmpPath, DB_PATH);
   } catch {
-    // Graceful no-op on read-only serverless hosts like Vercel
+    // Graceful no-op on read-only serverless hosts
   }
 }
 
@@ -188,6 +330,12 @@ async function mutateDatabase<T>(
 
 // ---------- NOTICES ----------
 export async function getNotices(): Promise<Notice[]> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbNoticeRow[]>(
+      "notices?select=*&order=pinned.desc,date.desc,created_at.desc"
+    );
+    return rows.map(mapNotice);
+  }
   const db = await readDatabase();
   return [...db.notices].sort((a, b) => {
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
@@ -198,6 +346,22 @@ export async function getNotices(): Promise<Notice[]> {
 export async function createNotice(
   input: Omit<Notice, "id" | "createdAt">
 ): Promise<Notice> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbNoticeRow[]>("notices", {
+      method: "POST",
+      prefer: "return=representation",
+      body: {
+        id: `not-${crypto.randomUUID().slice(0, 8)}`,
+        title: input.title,
+        description: input.description,
+        category: input.category,
+        date: input.date,
+        pinned: input.pinned,
+        attachment_url: input.attachmentUrl ?? null,
+      },
+    });
+    return mapNotice(rows[0]);
+  }
   return mutateDatabase((db) => {
     const notice: Notice = {
       ...input,
@@ -213,6 +377,22 @@ export async function updateNotice(
   id: string,
   patch: Partial<Omit<Notice, "id" | "createdAt">>
 ): Promise<Notice | null> {
+  if (getSupabaseConfig().enabled) {
+    const body: Record<string, unknown> = {};
+    if (patch.title !== undefined) body.title = patch.title;
+    if (patch.description !== undefined) body.description = patch.description;
+    if (patch.category !== undefined) body.category = patch.category;
+    if (patch.date !== undefined) body.date = patch.date;
+    if (patch.pinned !== undefined) body.pinned = patch.pinned;
+    if (patch.attachmentUrl !== undefined)
+      body.attachment_url = patch.attachmentUrl || null;
+
+    const rows = await supabaseRest<DbNoticeRow[]>(
+      `notices?id=eq.${encodeURIComponent(id)}`,
+      { method: "PATCH", prefer: "return=representation", body }
+    );
+    return rows[0] ? mapNotice(rows[0]) : null;
+  }
   return mutateDatabase((db) => {
     const idx = db.notices.findIndex((n) => n.id === id);
     if (idx === -1) return null;
@@ -222,6 +402,13 @@ export async function updateNotice(
 }
 
 export async function deleteNotice(id: string): Promise<boolean> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbNoticeRow[]>(
+      `notices?id=eq.${encodeURIComponent(id)}`,
+      { method: "DELETE", prefer: "return=representation" }
+    );
+    return rows.length > 0;
+  }
   return mutateDatabase((db) => {
     const before = db.notices.length;
     db.notices = db.notices.filter((n) => n.id !== id);
@@ -231,6 +418,12 @@ export async function deleteNotice(id: string): Promise<boolean> {
 
 // ---------- ENQUIRIES ----------
 export async function getEnquiries(): Promise<Enquiry[]> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbEnquiryRow[]>(
+      "enquiries?select=*&order=created_at.desc"
+    );
+    return rows.map(mapEnquiry);
+  }
   const db = await readDatabase();
   return [...db.enquiries].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt)
@@ -240,6 +433,24 @@ export async function getEnquiries(): Promise<Enquiry[]> {
 export async function createEnquiry(
   input: Omit<Enquiry, "id" | "status" | "createdAt">
 ): Promise<Enquiry> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbEnquiryRow[]>("enquiries", {
+      method: "POST",
+      prefer: "return=representation",
+      body: {
+        id: `enq-${crypto.randomUUID().slice(0, 8)}`,
+        type: input.type,
+        student_name: input.studentName,
+        parent_name: input.parentName,
+        phone: input.phone,
+        email: input.email ?? null,
+        grade_applying: input.gradeApplying ?? null,
+        message: input.message,
+        status: "New",
+      },
+    });
+    return mapEnquiry(rows[0]);
+  }
   return mutateDatabase((db) => {
     const enquiry: Enquiry = {
       ...input,
@@ -256,6 +467,13 @@ export async function updateEnquiryStatus(
   id: string,
   status: Enquiry["status"]
 ): Promise<Enquiry | null> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbEnquiryRow[]>(
+      `enquiries?id=eq.${encodeURIComponent(id)}`,
+      { method: "PATCH", prefer: "return=representation", body: { status } }
+    );
+    return rows[0] ? mapEnquiry(rows[0]) : null;
+  }
   return mutateDatabase((db) => {
     const idx = db.enquiries.findIndex((e) => e.id === id);
     if (idx === -1) return null;
@@ -265,6 +483,13 @@ export async function updateEnquiryStatus(
 }
 
 export async function deleteEnquiry(id: string): Promise<boolean> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbEnquiryRow[]>(
+      `enquiries?id=eq.${encodeURIComponent(id)}`,
+      { method: "DELETE", prefer: "return=representation" }
+    );
+    return rows.length > 0;
+  }
   return mutateDatabase((db) => {
     const before = db.enquiries.length;
     db.enquiries = db.enquiries.filter((e) => e.id !== id);
@@ -274,6 +499,12 @@ export async function deleteEnquiry(id: string): Promise<boolean> {
 
 // ---------- GALLERY ----------
 export async function getGallery(): Promise<GalleryItem[]> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbGalleryRow[]>(
+      "gallery?select=*&order=created_at.desc"
+    );
+    return rows.map(mapGallery);
+  }
   const db = await readDatabase();
   return [...db.gallery].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt)
@@ -283,6 +514,20 @@ export async function getGallery(): Promise<GalleryItem[]> {
 export async function createGalleryItem(
   input: Omit<GalleryItem, "id" | "createdAt">
 ): Promise<GalleryItem> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbGalleryRow[]>("gallery", {
+      method: "POST",
+      prefer: "return=representation",
+      body: {
+        id: `gal-${crypto.randomUUID().slice(0, 8)}`,
+        title: input.title,
+        caption: input.caption,
+        category: input.category,
+        image_url: input.imageUrl,
+      },
+    });
+    return mapGallery(rows[0]);
+  }
   return mutateDatabase((db) => {
     const item: GalleryItem = {
       ...input,
@@ -295,6 +540,13 @@ export async function createGalleryItem(
 }
 
 export async function deleteGalleryItem(id: string): Promise<boolean> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbGalleryRow[]>(
+      `gallery?id=eq.${encodeURIComponent(id)}`,
+      { method: "DELETE", prefer: "return=representation" }
+    );
+    return rows.length > 0;
+  }
   return mutateDatabase((db) => {
     const before = db.gallery.length;
     db.gallery = db.gallery.filter((g) => g.id !== id);
@@ -304,6 +556,12 @@ export async function deleteGalleryItem(id: string): Promise<boolean> {
 
 // ---------- EVENTS ----------
 export async function getEvents(): Promise<SchoolEvent[]> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbEventRow[]>(
+      "events?select=*&order=date.asc"
+    );
+    return rows.map(mapEvent);
+  }
   const db = await readDatabase();
   return [...db.events].sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -311,6 +569,22 @@ export async function getEvents(): Promise<SchoolEvent[]> {
 export async function createEvent(
   input: Omit<SchoolEvent, "id" | "createdAt">
 ): Promise<SchoolEvent> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbEventRow[]>("events", {
+      method: "POST",
+      prefer: "return=representation",
+      body: {
+        id: `evt-${crypto.randomUUID().slice(0, 8)}`,
+        title: input.title,
+        date: input.date,
+        time: input.time,
+        venue: input.venue,
+        description: input.description,
+        tag: input.tag,
+      },
+    });
+    return mapEvent(rows[0]);
+  }
   return mutateDatabase((db) => {
     const evt: SchoolEvent = {
       ...input,
@@ -323,6 +597,13 @@ export async function createEvent(
 }
 
 export async function deleteEvent(id: string): Promise<boolean> {
+  if (getSupabaseConfig().enabled) {
+    const rows = await supabaseRest<DbEventRow[]>(
+      `events?id=eq.${encodeURIComponent(id)}`,
+      { method: "DELETE", prefer: "return=representation" }
+    );
+    return rows.length > 0;
+  }
   return mutateDatabase((db) => {
     const before = db.events.length;
     db.events = db.events.filter((e) => e.id !== id);
@@ -332,6 +613,17 @@ export async function deleteEvent(id: string): Promise<boolean> {
 
 // ---------- SETTINGS ----------
 export async function getSettings(): Promise<SiteSettings> {
+  if (getSupabaseConfig().enabled) {
+    try {
+      const rows = await supabaseRest<DbSettingsRow[]>(
+        "settings?id=eq.default&select=*"
+      );
+      if (rows[0]) return mapSettings(rows[0]);
+    } catch {
+      return DEFAULT_DB.settings;
+    }
+    return DEFAULT_DB.settings;
+  }
   const db = await readDatabase();
   return db.settings;
 }
@@ -339,6 +631,37 @@ export async function getSettings(): Promise<SiteSettings> {
 export async function updateSettings(
   patch: Partial<SiteSettings>
 ): Promise<SiteSettings> {
+  if (getSupabaseConfig().enabled) {
+    const body: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (patch.schoolName !== undefined) body.school_name = patch.schoolName;
+    if (patch.motto !== undefined) body.motto = patch.motto;
+    if (patch.admissionBannerOpen !== undefined)
+      body.admission_banner_open = patch.admissionBannerOpen;
+    if (patch.admissionSessionLabel !== undefined)
+      body.admission_session_label = patch.admissionSessionLabel;
+    if (patch.tickerText !== undefined) body.ticker_text = patch.tickerText;
+    if (patch.phonePrimary !== undefined)
+      body.phone_primary = patch.phonePrimary;
+    if (patch.phoneSecondary !== undefined)
+      body.phone_secondary = patch.phoneSecondary;
+    if (patch.email !== undefined) body.email = patch.email;
+    if (patch.address !== undefined) body.address = patch.address;
+    if (patch.principalName !== undefined)
+      body.principal_name = patch.principalName;
+    if (patch.principalQualification !== undefined)
+      body.principal_qualification = patch.principalQualification;
+    if (patch.principalMessage !== undefined)
+      body.principal_message = patch.principalMessage;
+    if (patch.officeHours !== undefined) body.office_hours = patch.officeHours;
+
+    const rows = await supabaseRest<DbSettingsRow[]>(
+      "settings?id=eq.default",
+      { method: "PATCH", prefer: "return=representation", body }
+    );
+    return rows[0] ? mapSettings(rows[0]) : await getSettings();
+  }
   return mutateDatabase((db) => {
     db.settings = { ...db.settings, ...patch };
     return db.settings;
