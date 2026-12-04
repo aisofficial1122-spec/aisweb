@@ -331,10 +331,15 @@ async function mutateDatabase<T>(
 // ---------- NOTICES ----------
 export async function getNotices(): Promise<Notice[]> {
   if (getSupabaseConfig().enabled) {
-    const rows = await supabaseRest<DbNoticeRow[]>(
-      "notices?select=*&order=pinned.desc,date.desc,created_at.desc"
-    );
-    return rows.map(mapNotice);
+    try {
+      const rows = await supabaseRest<DbNoticeRow[]>(
+        "notices?select=*&order=pinned.desc,date.desc,created_at.desc"
+      );
+      return rows.map(mapNotice);
+    } catch (err) {
+      console.error("Supabase getNotices error:", err);
+      return DEFAULT_DB.notices;
+    }
   }
   const db = await readDatabase();
   return [...db.notices].sort((a, b) => {
@@ -500,10 +505,15 @@ export async function deleteEnquiry(id: string): Promise<boolean> {
 // ---------- GALLERY ----------
 export async function getGallery(): Promise<GalleryItem[]> {
   if (getSupabaseConfig().enabled) {
-    const rows = await supabaseRest<DbGalleryRow[]>(
-      "gallery?select=*&order=created_at.desc"
-    );
-    return rows.map(mapGallery);
+    try {
+      const rows = await supabaseRest<DbGalleryRow[]>(
+        "gallery?select=*&order=created_at.desc"
+      );
+      return rows.map(mapGallery);
+    } catch (err) {
+      console.error("Supabase getGallery error:", err);
+      return DEFAULT_DB.gallery;
+    }
   }
   const db = await readDatabase();
   return [...db.gallery].sort((a, b) =>
@@ -557,10 +567,15 @@ export async function deleteGalleryItem(id: string): Promise<boolean> {
 // ---------- EVENTS ----------
 export async function getEvents(): Promise<SchoolEvent[]> {
   if (getSupabaseConfig().enabled) {
-    const rows = await supabaseRest<DbEventRow[]>(
-      "events?select=*&order=date.asc"
-    );
-    return rows.map(mapEvent);
+    try {
+      const rows = await supabaseRest<DbEventRow[]>(
+        "events?select=*&order=date.asc"
+      );
+      return rows.map(mapEvent);
+    } catch (err) {
+      console.error("Supabase getEvents error:", err);
+      return DEFAULT_DB.events;
+    }
   }
   const db = await readDatabase();
   return [...db.events].sort((a, b) => a.date.localeCompare(b.date));
