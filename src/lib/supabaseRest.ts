@@ -7,10 +7,19 @@ export function getSupabaseConfig() {
     .trim()
     .replace(/\/+$/, "");
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  const keyType = serviceKey.startsWith("sb_publishable_")
+    ? "publishable_wrong_key"
+    : serviceKey.startsWith("sb_secret_")
+      ? "secret"
+      : serviceKey.startsWith("eyJ")
+        ? "jwt"
+        : "unknown";
+
   return {
     enabled: Boolean(url && serviceKey),
     url,
     serviceKey,
+    keyType,
   };
 }
 
@@ -22,15 +31,19 @@ export async function supabaseRest<T>(
     prefer?: string;
   } = {}
 ): Promise<T> {
-  const { enabled, url, serviceKey } = getSupabaseConfig();
+  const { enabled, url, serviceKey, keyType } = getSupabaseConfig();
   if (!enabled) {
     throw new Error("Supabase is not configured");
   }
 
   const headers: Record<string, string> = {
     apikey: serviceKey,
-    Authorization: `Bearer ${serviceKey}`,
   };
+
+  // Legacy JWT keys (eyJ...) require Authorization: Bearer; new sb_secret_ keys only use apikey
+  if (keyType === "jwt") {
+    headers["Authorization"] = `Bearer ${serviceKey}`;
+  }
 
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -61,21 +74,25 @@ export async function supabaseStorageUpload(
   buffer: Buffer,
   contentType: string
 ): Promise<string> {
-  const { enabled, url, serviceKey } = getSupabaseConfig();
+  const { enabled, url, serviceKey, keyType } = getSupabaseConfig();
   if (!enabled) {
     throw new Error("Supabase is not configured");
+  }
+
+  const headers: Record<string, string> = {
+    apikey: serviceKey,
+    "Content-Type": contentType,
+    "x-upsert": "true",
+  };
+  if (keyType === "jwt") {
+    headers["Authorization"] = `Bearer ${serviceKey}`;
   }
 
   const res = await fetch(
     `${url}/storage/v1/object/${encodeURIComponent(bucket)}/${objectPath}`,
     {
       method: "POST",
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        "Content-Type": contentType,
-        "x-upsert": "true",
-      },
+      headers,
       body: new Uint8Array(buffer),
     }
   );

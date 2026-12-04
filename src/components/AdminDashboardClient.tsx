@@ -111,6 +111,7 @@ export function AdminDashboardClient({
   const [savingCreds, setSavingCreds] = useState(false);
   const [dbHealth, setDbHealth] = useState<{
     mode: string;
+    keyType?: string;
     supabaseReachable: boolean;
     supabaseError: string | null;
   } | null>(null);
@@ -544,9 +545,11 @@ export function AdminDashboardClient({
                   />
                   {dbHealth.supabaseReachable
                     ? "Cloud DB: Supabase Connected"
-                    : dbHealth.supabaseError
-                      ? `Supabase Error: ${dbHealth.supabaseError.slice(0, 60)}`
-                      : `Storage Mode: ${dbHealth.mode} (Add Supabase keys on Vercel)`}
+                    : dbHealth.keyType === "publishable_wrong_key"
+                      ? "Wrong Key: Use service_role or sb_secret key (not sb_publishable)"
+                      : dbHealth.supabaseError
+                        ? `Supabase Error: ${dbHealth.supabaseError}`
+                        : `Storage Mode: ${dbHealth.mode} (Add Supabase keys on Vercel)`}
                 </div>
               )}
             </div>

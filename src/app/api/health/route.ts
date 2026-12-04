@@ -23,6 +23,7 @@ export async function GET() {
     ok: true,
     mode: sb.enabled ? "supabase" : "local",
     supabaseConfigured: sb.enabled,
+    keyType: sb.keyType,
     supabaseReachable,
     supabaseError,
     notices: db.notices.length,
