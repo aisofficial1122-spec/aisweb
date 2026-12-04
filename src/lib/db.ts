@@ -25,8 +25,8 @@ const DEFAULT_DB: SchoolDatabase = {
     admissionSessionLabel: "Admissions Open 2026–27 (Nursery to Class XII)",
     tickerText:
       "Admissions Open for Academic Session 2026–27 (Nursery to Class XII) • CBSE Affiliation No. 2132294 • Smart Digital Classrooms & Composite Science Labs • Campus Tour Mon–Sat 8:30 AM – 2:30 PM",
-    phonePrimary: "+91 98370 00000",
-    phoneSecondary: "+91 97190 00000",
+    phonePrimary: "+91 96757 50328",
+    phoneSecondary: "+91 82734 43998",
     email: "aisbehsuma@gmail.com",
     address: "Meerut-Bijnor Road, Behsuma, Meerut, Uttar Pradesh – 250401",
     principalName: "Mr. Vivek Bhatnagar",
